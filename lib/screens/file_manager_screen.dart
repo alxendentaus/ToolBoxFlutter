@@ -123,9 +123,10 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
                   subtitle: e.isDir ? null : Text(FileStore.formatFileSize(e), style: const TextStyle(fontSize: 12)),
                   trailing: e.isDir
                       ? const Icon(Icons.chevron_right)
-                      : IconButton(
+                          : IconButton(
                           icon: const Icon(Icons.ios_share),
-                          onPressed: () => Share.shareXFiles([XFile(e.entity.path)]),
+                          onPressed: () => SharePlus.instance.share(
+                              ShareParams(files: [XFile(e.entity.path)])),
                         ),
                   onTap: e.isDir
                       ? () => store.navigate(e.entity as Directory)
