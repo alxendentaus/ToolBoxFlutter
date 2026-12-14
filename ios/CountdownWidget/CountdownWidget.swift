@@ -74,6 +74,15 @@ struct CountdownWidgetEntryView: View {
     }
 }
 
+private func widgetContent(for entry: CountdownEntry) -> AnyView {
+    let base = CountdownWidgetEntryView(entry: entry)
+    if #available(iOS 17.0, *) {
+        return AnyView(base.containerBackground(.fill.tertiary, for: .widget))
+    } else {
+        return AnyView(base.padding().background(Color(uiColor: .secondarySystemBackground)))
+    }
+}
+
 @main
 struct CountdownWidgetBundle: WidgetBundle {
     var body: some Widget {
@@ -86,8 +95,7 @@ struct CountdownWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: CountdownProvider()) { entry in
-            CountdownWidgetEntryView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+            widgetContent(for: entry)
         }
         .configurationDisplayName("倒计时")
         .description("显示最近的一个倒计时。")
