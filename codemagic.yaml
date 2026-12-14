@@ -1,0 +1,69 @@
+# ============================================================
+# Codemagic CI/CD —— Flutter iOS [未签名 IPA]
+# 项目: ToolBox Flutter（倒计时 + 文件管理 + 桌面小组件）
+#
+# 产出未签名 IPA,下载后用 SideStore + 免费 Apple ID 签名安装,
+# 每 7 天在手机上 Refresh 续签,无需付费账号。
+# ============================================================
+
+workflows:
+  ios-unsigned-ipa:
+    name: ToolBox Flutter - Unsigned IPA (for SideStore)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    environment:
+      flutter: stable
+      xcode: latest
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+
+    scripts:
+      # 1. 获取 Flutter 依赖
+      - name: Get Flutter packages
+        script: flutter pub get
+
+      # 2. 编译 iOS（不签名；--no-codesign 对主 App 和 Widget 都生效）
+      - name: Build iOS without codesign
+        script: |
+          flutter build ios --release --no-codesign \
+            --build-name=1.0.0 \
+            --build-number=$BUILD_NUMBER
+
+      # 3. 手动打包未签名 IPA（Payload/Runner.app）
+      - name: Pack unsigned IPA
+        script: |
+          set -e
+          APP=build/ios/iphoneos/Runner.app
+          if [ ! -d "$APP" ]; then
+            echo "找不到 $APP，构建可能失败"
+            exit 1
+          fi
+          echo "=== .app 内容（确认 Widget 已嵌入）==="
+          find "$APP/PlugIns" -maxdepth 1 2>/dev/null || echo "警告：没有 PlugIns 目录，Widget 可能未嵌入"
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP" Payload/Runner.app
+          zip -qry ToolBox-unsigned.ipa Payload
+          mkdir -p build/ios/ipa
+          cp ToolBox-unsigned.ipa build/ios/ipa/
+          echo "=== IPA 已生成 ==="
+          ls -lh build/ios/ipa/ToolBox-unsigned.ipa
+
+    artifacts:
+      - build/ios/ipa/ToolBox-unsigned.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      email:
+        recipients:
+          - your-email@example.com
+        notify:
+          success: true
+          failure: true
