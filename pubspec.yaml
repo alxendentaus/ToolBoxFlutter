@@ -1,0 +1,41 @@
+name: toolbox_flutter
+description: "多功能工具箱：倒计时（含桌面小组件）+ 文件管理，Material 3 风格"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  # 状态管理
+  provider: ^6.1.5
+
+  # 本地存储（Widget 与主 App 通过 App Group 共享）
+  shared_preferences: ^2.3.5
+  # 本地通知
+  flutter_local_notifications: ^19.1.0
+  # 文件路径 / 文件管理
+  path_provider: ^2.1.5
+  # 文件选择器（导入/导出）
+  file_picker: ^10.2.0
+  # 分享
+  share_plus: ^12.0.0
+  # 桌面小组件数据桥接
+  home_widget: ^0.8.0
+  # 国际化/日期格式化
+  intl: ^0.20.2
+  # 权限（通知）
+  permission_handler: ^12.0.1
+  # 时区（本地通知定时）
+  timezone: ^0.10.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
