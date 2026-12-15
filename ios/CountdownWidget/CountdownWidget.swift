@@ -1,49 +1,76 @@
 import SwiftUI
 import WidgetKit
 
-// home_widget 通过 App Group 的 UserDefaults 写入这些 key，
-// 与主 App (Flutter) 用 HomeWidget.setAppGroupId 指向同一个 group。
+// home_widget 在 Flutter 侧 setAppGroupId 写入的默认 group。
 private let defaultGroupId = "group.com.example.toolbox"
 
-/// 侧载重签（Sideloadly/SideStore/AltStore）可能把 App Group 改名为
-/// group.xxx.<TeamID> 并写入 Info.plist 的 ALTAppGroups。这里动态解析出
-/// 真正可用的 group：优先取 ALTAppGroups 中能解析到容器的第一个，否则用默认值。
-private func resolvedGroupId() -> String {
+/// 收集所有可能的 App Group（侧载重签会改 group 名）：
+/// 1. 默认 group
+/// 2. Info.plist 中 ALTAppGroups（SideStore/AltStore 重签写入的改名 group）
+/// 注意 App 写数据用写死的默认 group，Widget 必须把所有候选都试一遍，
+/// 否则会出现「App 写旧 group、Widget 读新 group」导致永远读不到数据。
+private func candidateGroups() -> [String] {
+    var result = [defaultGroupId]
     if let groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] {
-        for g in groups where FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: g) != nil {
-            return g
+        for g in groups where !result.contains(g) {
+            result.append(g)
         }
     }
-    if FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: defaultGroupId) != nil {
-        return defaultGroupId
-    }
-    return defaultGroupId
+    return result
 }
-
-private var widgetGroupId: String { resolvedGroupId() }
 
 struct CountdownEntry: TimelineEntry {
     let date: Date
     let title: String
     let remaining: String
     let tint: String
+    let diagnostic: String?   // 读不到数据时的诊断码（nil = 正常）
 }
 
 struct CountdownProvider: TimelineProvider {
     private func loadEntry() -> CountdownEntry {
-        let data = UserDefaults(suiteName: widgetGroupId)
+        let groups = candidateGroups()
+        var validContainers = 0
+        var found: UserDefaults?
+
+        for g in groups {
+            guard let d = UserDefaults(suiteName: g) else { continue }
+            if FileManager.default.containerURL(
+                forSecurityApplicationGroupIdentifier: g) != nil {
+                validContainers += 1
+            }
+            // 哪个 group 里有 App 写入的数据就用哪个
+            if d.string(forKey: "countdown_title") != nil {
+                found = d
+                break
+            }
+        }
+
+        if let d = found {
+            return CountdownEntry(
+                date: Date(),
+                title: d.string(forKey: "countdown_title") ?? "打开 App 添加倒计时",
+                remaining: d.string(forKey: "countdown_remaining") ?? "",
+                tint: d.string(forKey: "countdown_tint") ?? "#5B84FF",
+                diagnostic: nil
+            )
+        }
+
+        // 没读到数据：给出诊断码 G<候选组数>C<有效容器数>，便于定位
+        // G1C0 = 无 App Group 权限；G1C1 = 有容器但 App 没写进去；G2C1 = 重签改名不匹配
+        let diag = "G\(groups.count)C\(validContainers)"
         return CountdownEntry(
             date: Date(),
-            title: data?.string(forKey: "countdown_title") ?? "打开 App 添加倒计时",
-            remaining: data?.string(forKey: "countdown_remaining") ?? "",
-            tint: data?.string(forKey: "countdown_tint") ?? "#5B84FF"
+            title: "诊断",
+            remaining: diag,
+            tint: "#8E8E93",
+            diagnostic: diag
         )
     }
 
     func placeholder(in context: Context) -> CountdownEntry {
-        CountdownEntry(date: Date(), title: "示例倒计时", remaining: "3天 05:12", tint: "#5B84FF")
+        CountdownEntry(date: Date(), title: "示例倒计时", remaining: "05:12:33",
+                       tint: "#5B84FF", diagnostic: nil)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (CountdownEntry) -> Void) {
@@ -52,8 +79,8 @@ struct CountdownProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<CountdownEntry>) -> Void) {
         let entry = loadEntry()
-        // 每 15 分钟刷新一次（Widget 无法秒级刷新）
-        let next = Calendar.current.date(byAdding: .minute, value: 15, to: Date()) ?? Date().addingTimeInterval(900)
+        let next = Calendar.current.date(byAdding: .minute, value: 15, to: Date())
+            ?? Date().addingTimeInterval(900)
         completion(Timeline(entries: [entry], policy: .after(next)))
     }
 }
@@ -76,7 +103,14 @@ struct CountdownWidgetEntryView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer(minLength: 2)
-            if entry.remaining.isEmpty {
+            if entry.diagnostic != nil {
+                Text(entry.remaining)
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(.orange)
+                Text("诊断码")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else if entry.remaining.isEmpty {
                 Text("打开 App 添加倒计时")
                     .font(.caption)
                     .foregroundStyle(.secondary)
