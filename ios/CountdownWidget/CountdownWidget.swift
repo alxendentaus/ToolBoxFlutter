@@ -3,7 +3,26 @@ import WidgetKit
 
 // home_widget 通过 App Group 的 UserDefaults 写入这些 key，
 // 与主 App (Flutter) 用 HomeWidget.setAppGroupId 指向同一个 group。
-private let widgetGroupId = "group.com.example.toolbox"
+private let defaultGroupId = "group.com.example.toolbox"
+
+/// 侧载重签（Sideloadly/SideStore/AltStore）可能把 App Group 改名为
+/// group.xxx.<TeamID> 并写入 Info.plist 的 ALTAppGroups。这里动态解析出
+/// 真正可用的 group：优先取 ALTAppGroups 中能解析到容器的第一个，否则用默认值。
+private func resolvedGroupId() -> String {
+    if let groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] {
+        for g in groups where FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: g) != nil {
+            return g
+        }
+    }
+    if FileManager.default.containerURL(
+        forSecurityApplicationGroupIdentifier: defaultGroupId) != nil {
+        return defaultGroupId
+    }
+    return defaultGroupId
+}
+
+private var widgetGroupId: String { resolvedGroupId() }
 
 struct CountdownEntry: TimelineEntry {
     let date: Date
