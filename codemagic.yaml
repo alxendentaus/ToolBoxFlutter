@@ -36,8 +36,12 @@ workflows:
             --build-name=1.0.0 \
             --build-number=$BUILD_NUMBER
 
-      # 3. 手动打包未签名 IPA（Payload/Runner.app）
-      - name: Pack unsigned IPA
+      # 3. ad-hoc 签名嵌入 entitlements，再打包 IPA
+      #    关键：--no-codesign 出的 .app 没有把 App Group entitlements 嵌入签名，
+      #    SideStore/Sideloadly 重签时读不到，Widget 数据共享会失败。
+      #    这里用 ad-hoc（-s -，无需证书）重新签名并把 entitlements 写进去，
+      #    重签工具就能读到并保留 App Group。
+      - name: Ad-hoc sign with entitlements and pack IPA
         script: |
           set -e
           APP=build/ios/iphoneos/Runner.app
@@ -47,6 +51,26 @@ workflows:
           fi
           echo "=== .app 内容（确认 Widget 已嵌入）==="
           find "$APP/PlugIns" -maxdepth 1 2>/dev/null || echo "警告：没有 PlugIns 目录，Widget 可能未嵌入"
+
+          # 先签内层动态库/框架（由内到外）
+          find "$APP" -type f \( -name '*.dylib' -o -path '*/Frameworks/*' \) \
+            -exec codesign --force --sign - {} \; 2>/dev/null || true
+
+          # 签 Widget 扩展（带 App Group entitlements）
+          APPEX="$APP/PlugIns/CountdownWidget.appex"
+          if [ -d "$APPEX" ]; then
+            codesign --force --sign - --timestamp=none \
+              --entitlements ios/CountdownWidget/CountdownWidget.entitlements "$APPEX"
+            echo "Widget 扩展已 ad-hoc 签名"
+          fi
+
+          # 签主 App（带 App Group entitlements）
+          codesign --force --sign - --timestamp=none \
+            --entitlements ios/Runner/Runner.entitlements "$APP"
+          echo "=== 验证主 App entitlements 已嵌入 ==="
+          codesign -d --entitlements :- "$APP" 2>/dev/null | grep -A3 application-groups || true
+
+          # 打包
           rm -rf Payload
           mkdir -p Payload
           cp -R "$APP" Payload/Runner.app
