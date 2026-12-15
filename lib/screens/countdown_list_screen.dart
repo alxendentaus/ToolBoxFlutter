@@ -42,6 +42,10 @@ class _CountdownListScreenState extends State<CountdownListScreen> {
     final events = store.sortedEvents;
 
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('倒计时'),
+        centerTitle: true,
+      ),
       body: events.isEmpty ? _emptyState(context) : _list(context, events),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openEditor(context, null),
