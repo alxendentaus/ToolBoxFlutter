@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -127,14 +128,14 @@ class _CountdownListScreenState extends State<CountdownListScreen> {
               if (expired)
                 Text('已到期', style: TextStyle(color: Theme.of(context).colorScheme.error))
               else
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (p.d > 0) _block(context, '${p.d}', '天', _tint(e.tint)),
-                    _block(context, _two(p.h), '时', _tint(e.tint)),
-                    _block(context, _two(p.m), '分', _tint(e.tint)),
-                    _block(context, _two(p.s), '秒', _tint(e.tint)),
-                  ],
+                Text(
+                  _colonFormat(p.d, p.h, p.m, p.s),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: _tint(e.tint),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
             ],
           ),
@@ -143,16 +144,10 @@ class _CountdownListScreenState extends State<CountdownListScreen> {
     );
   }
 
-  Widget _block(BuildContext context, String value, String unit, Color color) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5),
-      child: Column(
-        children: [
-          Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: color)),
-          Text(unit, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.outline)),
-        ],
-      ),
-    );
+  /// HH:MM:SS 冒号格式，天数折算进小时（不丢信息）。
+  static String _colonFormat(int d, int h, int m, int s) {
+    final totalHours = d * 24 + h;
+    return '${totalHours.toString().padLeft(2, '0')}:${_two(m)}:${_two(s)}';
   }
 
   void _openEditor(BuildContext context, CountdownEvent? event) async {
