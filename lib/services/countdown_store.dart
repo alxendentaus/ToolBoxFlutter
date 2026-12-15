@@ -82,9 +82,9 @@ class CountdownStore with ChangeNotifier {
     } else {
       final e = upcoming.first;
       final p = e.parts;
-      final remaining = p.d > 0
-          ? '${p.d}天 ${_two(p.h)}:${_two(p.m)}'
-          : '${_two(p.h)}:${_two(p.m)}:${_two(p.s)}';
+      final totalHours = p.d * 24 + p.h;
+      final remaining =
+          '${totalHours.toString().padLeft(2, '0')}:${_two(p.m)}:${_two(p.s)}';
       await HomeWidget.saveWidgetData<String>('countdown_title', '${e.emoji} ${e.title}');
       await HomeWidget.saveWidgetData<String>('countdown_remaining', remaining);
       await HomeWidget.saveWidgetData<String>('countdown_tint', e.tint);
